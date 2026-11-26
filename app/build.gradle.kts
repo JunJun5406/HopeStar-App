@@ -8,7 +8,7 @@ plugins {
 
 android {
     namespace = "com.xingwang.companion"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.xingwang.companion"
