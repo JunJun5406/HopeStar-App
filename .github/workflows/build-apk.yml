@@ -24,16 +24,23 @@ jobs:
 
       - name: Install Android SDK packages
         run: |
+          set -euxo pipefail
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager 2>/dev/null | head -n1)"
-          echo "sdkmanager: $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          yes | "$SDKMANAGER" "platform-tools" "platforms;android-37.0" "build-tools;36.0.0" "build-tools;37.0.0"
-          # API 37 的平台包装出来是 platforms/android-37.0，AGP 8.13 只认 android-37
-          if [ -d "$ANDROID_HOME/platforms/android-37.0" ] && [ ! -d "$ANDROID_HOME/platforms/android-37" ]; then
-            mv "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37"
-          fi
-          sed -i 's/^AndroidVersion\.ApiLevel=.*/AndroidVersion.ApiLevel=37/' "$ANDROID_HOME/platforms/android-37/source.properties"
-          cat "$ANDROID_HOME/platforms/android-37/source.properties"
+          "$SDKMANAGER" "platform-tools" "build-tools;36.0.0" "build-tools;37.0.0"
+          echo "=== platforms before ==="
+          ls -1 "$ANDROID_HOME/platforms" || true
+          # 绕开 sdkmanager 的 minor 命名：直接解压官方 API 37 平台包，落到 AGP 认的 android-37
+          sudo rm -rf "$ANDROID_HOME/platforms/android-37" "$ANDROID_HOME/platforms/android-37.0"
+          curl -sSL -o /tmp/platform-37.0.zip https://dl.google.com/android/repository/platform-37.0_r02.zip
+          sudo unzip -q /tmp/platform-37.0.zip -d "$ANDROID_HOME/platforms"
+          sudo mv "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37"
+          sudo sed -i 's/^AndroidVersion\.ApiLevel=.*/AndroidVersion.ApiLevel=37/' "$ANDROID_HOME/platforms/android-37/source.properties"
+          echo "=== platforms after ==="
+          ls -1 "$ANDROID_HOME/platforms"
+          grep -E 'ApiLevel|Platform\.Version' "$ANDROID_HOME/platforms/android-37/source.properties"
+          test -f "$ANDROID_HOME/platforms/android-37/android.jar"
+
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
